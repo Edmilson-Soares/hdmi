@@ -71,13 +71,13 @@ test("desenha num canvas e salva BMP", (): error => {
     c.salvar("out/test_canvas.bmp")?
     expect(fs.exists("out/test_canvas.bmp")).toBe(true)
     c.fechar()?
-    const [_r, err] = c.limpar(0)
+    const _r, err = c.limpar(0)
     expect(err.message).toContain("invalid screen handle")
     return nil
 })
 
 test("monitor inexistente dá erro", (): error => {
-    const [t, err] = tela.abrir({ monitor: 99 })
+    const t, err = tela.abrir({ monitor: 99 })
     expect(t).toBe(nil)
     expect(err.message).toContain("não existe")
     return nil

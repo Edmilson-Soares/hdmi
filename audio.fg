@@ -14,7 +14,7 @@ import som from "./som.fg"
 import time from "fogu:time"
 
 // Toca um tom pela saída e mede o sinal que realmente passa por ela.
-fn medir(opts) {
+fn medir(opts: map): (float?, error) {
     const b = som.tom(440, 1500, opts)?
     let maior = 0.0
     while b.tocando() {
@@ -26,13 +26,13 @@ fn medir(opts) {
     return maior, nil
 }
 
-fn diagnostico() {
+fn diagnostico(): (bool?, error) {
     print("saídas de som:")
     for d in som.dispositivos()? {
         let extra = ""
         if d.display { extra += "  <- monitor/TV (HDMI)" }
         if d.default { extra += "  (padrão do Windows)" }
-        const [v, _e] = som.volumeSistema({ dispositivo: d.id })
+        const v, _e = som.volumeSistema({ dispositivo: d.id })
         let vol = ""
         if v != nil {
             vol = ` volume ${v.volume}%`
@@ -66,7 +66,7 @@ fn diagnostico() {
     return true, nil
 }
 
-fn opcao(nome, padrao) {
+fn opcao(nome: str, padrao: str): str {
     const args = Fogu.args
     for i, a in args {
         if a == nome && i + 1 < len(args) && !args[i + 1].starts_with("--") { return args[i + 1] }
@@ -75,15 +75,14 @@ fn opcao(nome, padrao) {
     return padrao
 }
 
-const TEXTO_PADRAO = "Olá! Eu sou uma voz sintetizada pelo Windows, controlada por um programa em Fogu. O som sai pelo cabo HDMI, nas colunas do monitor, e o texto aparece aqui no ecrã."
+const TEXTO_PADRAO: str = "Olá! Eu sou uma voz sintetizada pelo Windows, controlada por um programa em Fogu. O som sai pelo cabo HDMI, nas colunas do monitor, e o texto aparece aqui no ecrã."
 
 // Quebra o texto em linhas que caibam na largura.
-fn quebrar(t, texto, tamanho, largura) {
-    const linhas = []
+fn quebrar(t: any, texto: str, tamanho: int | float, largura: int | float): list<str> {
+    const linhas: list<str> = []
     let atual = ""
     for p in texto.split(" ") {
-        let tentativa = p
-        if atual != "" { tentativa = `${atual} ${p}` }
+        const tentativa = atual != "" ? `${atual} ${p}` : p
         if atual != "" && t.medir(tentativa, tamanho).largura > largura {
             linhas.push(atual)
             atual = p
@@ -96,7 +95,7 @@ fn quebrar(t, texto, tamanho, largura) {
 }
 
 // Ícone de alto-falante com ondas que pulsam enquanto toca.
-fn altoFalante(t, s, cx, cy, fase, ativo) {
+fn altoFalante(t: any, s: float, cx: int | float, cy: int | float, fase: float, ativo: bool) {
     if ativo {
         for i in 0..3 {
             const a = 90 + int(80 * tela.sin(fase - i * 0.9))
@@ -113,7 +112,7 @@ fn altoFalante(t, s, cx, cy, fase, ativo) {
     t.linha(cx - 70 * s, cy - 32 * s, cx - 10 * s, cy + 80 * s, c, 2)   // esconde a emenda
 }
 
-fn mostrarSom(t, s, titulo, linhas, snd) {
+fn mostrarSom(t: any, s: float, titulo: str, linhas: list<str>, snd: any) {
     const fase0 = time.monotonic()
     let foto = opcao("--foto", "")
     while snd.tocando() && t.aberta() {
@@ -153,7 +152,7 @@ fn mostrarSom(t, s, titulo, linhas, snd) {
     snd.esperar()
 }
 
-fn main() {
+fn main(): (bool?, error) {
     if opcao("--diagnostico", "") != "" { return diagnostico() }
     if opcao("--vozes", "") != "" {
         print("vozes:")
@@ -203,5 +202,5 @@ fn main() {
     return true, nil
 }
 
-const [_ok, err] = main()
+const _ok, err = main()
 if err != nil { print(`erro: ${err.message}`) }

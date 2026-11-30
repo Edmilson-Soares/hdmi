@@ -18,9 +18,9 @@ import { waitLoop } from "./_native.fg"
 import time from "fogu:time"
 import tela from "./tela.fg"
 
-let _restaurar = nil
+let _restaurar: str? = nil
 
-const _SIGNATURES = {
+const _SIGNATURES: map = {
     fhd_sound_wait: [["i64", "i64"], "i64"],
     fhd_last_error: [["buffer", "i64"], "i64"],
     fhd_audio_devices: [["buffer", "i64"], "i64"],
@@ -47,39 +47,39 @@ const _fn = _native.api
 _native.autoload()
 
 // O que foi detectado e carregado: { platform, os, file, path, loaded, error }.
-export fn nativeInfo() { return _native.info() }
+export fn nativeInfo(): map { return _native.info() }
 
 // Carrega a biblioteca nativa (native/<plataforma>/foguhdmi.dll, native/foguhdmi.dll,
 // o build do cargo ou FOGU_HDMI_LIB). `path` força um arquivo ou pasta.
-export fn load(path = nil) {
+export fn load(path: str? = nil): (bool?, error) {
     return _native.load(path)
 }
 
-fn _last_error() { return _native.lastError() }
+fn _last_error(): error { return _native.lastError() }
 
-fn _status(rc) { return _native.status(rc) }
+fn _status(rc: int): (bool?, error) { return _native.status(rc) }
 
 // Saídas da lib: chegam inteiras pelo callback (sink), sem buffer fixo e sem
 // a segunda chamada quando não cabiam. cap é ignorado (compatibilidade).
-fn _text(f, cap = 0) { return _native.text(f) }
+fn _text(f: fn, cap: int = 0): (str?, error) { return _native.text(f) }
 
-fn _json(f) { return _native.json(f) }
+fn _json(f: fn): (any, error) { return _native.json(f) }
 
 // Saídas de som ativas: [{ id, name, display, default }].
 // display = áudio de monitor/TV (HDMI ou DisplayPort).
-export fn dispositivos() {
+export fn dispositivos(): (list?, error) {
     load()?
     return _json((b, n) => _fn.fhd_audio_devices(b, n))
 }
 
 // Vozes instaladas: [{ id, name, language }] (ex.: "Microsoft Helia", "pt-PT").
-export fn vozes() {
+export fn vozes(): (list?, error) {
     load()?
     return _json((b, n) => _fn.fhd_voices(b, n))
 }
 
 // A saída de áudio do HDMI, ou nil.
-export fn saidaHdmi() {
+export fn saidaHdmi(): (map?, error) {
     for d in dispositivos()? {
         if d.display { return d, nil }
     }
@@ -88,7 +88,7 @@ export fn saidaHdmi() {
 
 // Resolve { dispositivo } para o id do Windows:
 //   "hdmi" (padrão) · "padrao" · parte do nome · id completo.
-fn _dispositivo(opts) {
+fn _dispositivo(opts: map): (str?, error) {
     const want = opts.get("dispositivo") ?? "hdmi"
     if want == "padrao" || want == "" { return "", nil }
     if want == "hdmi" {
@@ -110,7 +110,7 @@ fn _dispositivo(opts) {
     for d in dispositivos()? {
         if d.id == want || d.name.lower().contains(lower) { return d.id, nil }
     }
-    let nomes = []
+    const nomes: list<str> = []
     for d in dispositivos()? { nomes.push(d.name) }
     return nil, error(`saída de som '${want}' não encontrada; há: ${nomes.join(", ")}`)
 }
@@ -120,38 +120,35 @@ fn _dispositivo(opts) {
 //   velocidade: -10 (lento) a 10 (rápido). volume: 0 a 400 (%).
 //   ssml: o texto tem marcação (<emph>, <rate>, <silence msec="500"/>…).
 // Volta logo, com o som tocando; .esperar() espera terminar.
-export fn falar(texto, opts = {}) {
+export fn falar(texto: any, opts: map = {}): (Som?, error) {
     load()?
     const dev = _dispositivo(opts)?
-    let flags = 0
-    if opts.get("ssml") ?? false { flags = 1 }
+    const flags = (opts.get("ssml") ?? false) ? 1 : 0
     const h = _fn.fhd_say(dev, `${texto}`, opts.get("voz") ?? "", opts.get("velocidade") ?? 0, opts.get("volume") ?? 100, flags)
     if h < 0 { return nil, _last_error() }
     return new Som(h, "fala"), nil
 }
 
 // Grava a fala em .wav, .mp3 ou .m4a, pela extensão (mesmas opções de voz/velocidade/ssml).
-export fn gravarFala(texto, caminho, opts = {}) {
+export fn gravarFala(texto: any, caminho: str, opts: map = {}): (bool?, error) {
     load()?
-    let flags = 0
-    if opts.get("ssml") ?? false { flags = 1 }
+    const flags = (opts.get("ssml") ?? false) ? 1 : 0
     return _status(_fn.fhd_tts_save(`${texto}`, opts.get("voz") ?? "", opts.get("velocidade") ?? 0, caminho, flags))
 }
 
 // tocar(caminho, { dispositivo = "hdmi", volume = 100, repetir = false })
 // Formatos: wav, mp3, m4a/aac, wma, flac (os que o Windows decodifica).
-export fn tocar(caminho, opts = {}) {
+export fn tocar(caminho: str, opts: map = {}): (Som?, error) {
     load()?
     const dev = _dispositivo(opts)?
-    let rep = 0
-    if opts.get("repetir") ?? false { rep = 1 }
+    const rep = (opts.get("repetir") ?? false) ? 1 : 0
     const h = _fn.fhd_play(dev, caminho, opts.get("volume") ?? 100, rep)
     if h < 0 { return nil, _last_error() }
     return new Som(h, caminho), nil
 }
 
 // Tom senoidal: tom(frequencia_hz, duracao_ms, { dispositivo, volume })
-export fn tom(freq, ms = 300, opts = {}) {
+export fn tom(freq: int | float, ms: int | float = 300, opts: map = {}): (Som?, error) {
     load()?
     const dev = _dispositivo(opts)?
     const h = _fn.fhd_tone(dev, int(freq), int(ms), opts.get("volume") ?? 100)
@@ -161,7 +158,7 @@ export fn tom(freq, ms = 300, opts = {}) {
 
 // Volume do Windows da saída: { volume: 0..100, mudo: bool }.
 //   volumeSistema({ dispositivo = "hdmi" })
-export fn volumeSistema(opts = {}) {
+export fn volumeSistema(opts: map = {}): (map?, error) {
     load()?
     const dev = _dispositivo(opts)?
     const v = _fn.fhd_audio_level(dev, 0)
@@ -171,7 +168,7 @@ export fn volumeSistema(opts = {}) {
 
 // Muda o volume do Windows da saída e/ou tira o mudo.
 //   setVolumeSistema(80, { dispositivo = "hdmi", mudo = false })
-export fn setVolumeSistema(volume, opts = {}) {
+export fn setVolumeSistema(volume: int | float | nil, opts: map = {}): (bool?, error) {
     load()?
     const dev = _dispositivo(opts)?
     let m = -1
@@ -179,14 +176,13 @@ export fn setVolumeSistema(volume, opts = {}) {
         m = 0
         if opts.mudo { m = 1 }
     }
-    let v = -1
-    if volume != nil { v = int(volume) }
+    const v = volume != nil ? int(volume) : -1
     return _status(_fn.fhd_audio_set_level(dev, v, m))
 }
 
 // Pico do sinal que está saindo agora pela saída (0.0 a 1.0), depois do
 // volume do Windows — o mesmo medidor das configurações de som.
-export fn pico(opts = {}) {
+export fn pico(opts: map = {}): (float?, error) {
     load()?
     const dev = _dispositivo(opts)?
     const p = _fn.fhd_audio_level(dev, 2)
@@ -195,7 +191,7 @@ export fn pico(opts = {}) {
 }
 
 // Desfaz a ativação do HDMI feita por falar/tocar/tom (se houve).
-export fn fechar() {
+export fn fechar(): (bool, error) {
     if _restaurar != nil {
         tela.setTopologia(_restaurar)
         _restaurar = nil
@@ -204,31 +200,30 @@ export fn fechar() {
 }
 
 export struct Som {
-    handle = 0
-    nome = ""
+    handle: int = 0
+    nome: str = ""
 
-    new(handle, nome) {
+    new(handle: int, nome: str) {
         this.handle = handle
         this.nome = nome
     }
 
-    tocando() {
+    tocando(): bool {
         if this.handle == 0 { return false }
         return _fn.fhd_sound_info(this.handle, 0) == 1
     }
     // Posição e duração em milissegundos (duração -1 se desconhecida).
-    posicao() { return _fn.fhd_sound_info(this.handle, 1) }
-    duracao() { return _fn.fhd_sound_info(this.handle, 2) }
+    posicao(): int { return _fn.fhd_sound_info(this.handle, 1) }
+    duracao(): int { return _fn.fhd_sound_info(this.handle, 2) }
     // 0 a 400 (%), muda enquanto toca.
-    volume(v) { return _status(_fn.fhd_sound_volume(this.handle, int(v))) }
+    volume(v: int | float): (bool?, error) { return _status(_fn.fhd_sound_volume(this.handle, int(v))) }
 
     // Espera terminar (ou o tempo máximo, em segundos) e libera o som.
-    esperar(maximo = 0.0) {
+    esperar(maximo: int | float = 0.0): (bool?, error) {
         if this.handle == 0 { return true, nil }
         // A lib espera o fim do som (acorda em ~2 ms, sem sleep(0.02) aqui),
         // em fatias: as outras tarefas fg continuam rodando.
-        let total = -1
-        if maximo > 0.0 { total = int(maximo * 1000.0) }
+        const total = maximo > 0.0 ? int(maximo * 1000.0) : -1
         const h = this.handle
         waitLoop(total, (slice) => {
             const r = _fn.fhd_sound_wait(h, slice)
@@ -246,7 +241,7 @@ export struct Som {
     }
 
     // Para agora e libera o som.
-    parar() {
+    parar(): (bool?, error) {
         if this.handle == 0 { return true, nil }
         const rc = _fn.fhd_sound_stop(this.handle)
         this.handle = 0

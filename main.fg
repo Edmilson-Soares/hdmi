@@ -14,7 +14,7 @@ import time from "fogu:time"
 
 // ---------- argumentos ----------
 
-fn opcao(nome, padrao) {
+fn opcao(nome: str, padrao: str): str {
     const args = Fogu.args
     for i, a in args {
         if a == nome && i + 1 < len(args) { return args[i + 1] }
@@ -25,7 +25,7 @@ fn opcao(nome, padrao) {
 // ---------- HDMI-CEC (opcional) ----------
 
 fn acordarTv() {
-    const [cec, err] = hdmi.open({ name: "Fogu" })
+    const cec, err = hdmi.open({ name: "Fogu" })
     if err != nil {
         print(`CEC: sem adaptador (${err.message}); seguindo sem ligar a TV`)
         return
@@ -39,14 +39,14 @@ fn acordarTv() {
 // ---------- cena ----------
 
 struct Bola {
-    x = 0.0
-    y = 0.0
-    vx = 0.0
-    vy = 0.0
-    r = 20
-    cor = 0
+    x: float = 0.0
+    y: float = 0.0
+    vx: float = 0.0
+    vy: float = 0.0
+    r: int = 20
+    cor: int = 0
 
-    new(largura, altura, i) {
+    new(largura: int | float, altura: int | float, i: int) {
         this.r = 18 + tela.random(30)
         this.x = float(this.r + tela.random(largura - 2 * this.r))
         this.y = float(this.r + tela.random(altura / 2))
@@ -56,7 +56,7 @@ struct Bola {
         this.cor = tela.hsv(i * 37)
     }
 
-    passo(largura, chao) {
+    passo(largura: int | float, chao: int | float) {
         this.vy += 0.5
         this.x += this.vx
         this.y += this.vy
@@ -77,7 +77,7 @@ struct Bola {
 }
 
 // Paisagem estática: céu, sol, estrelas, montanhas, chão e título.
-fn desenharFundo(t, s) {
+fn desenharFundo(t: any, s: float) {
     const w = t.largura
     const h = t.altura
     const chao = h * 4 / 5
@@ -111,19 +111,18 @@ fn desenharFundo(t, s) {
     t.textoCentro(w / 2, 200 * s, "desenhado em Fogu, direto no monitor HDMI", 0xFFE3C4, 36 * s)
 }
 
-fn painel(t, s, mon, fps, quadros) {
+fn painel(t: any, s: float, mon: map, fps: int | float, quadros: int) {
     const x = 40 * s
     const y = t.altura - 190 * s
     t.arredondado(x, y, 560 * s, 150 * s, 24 * s, tela.rgba(0, 0, 0, 140))
-    let nome = mon.name
-    if nome == "" { nome = mon.device }
+    const nome = mon.name == "" ? mon.device : mon.name
     t.texto(x + 24 * s, y + 18 * s, `${nome} · ${mon.output} · ${t.largura}x${t.altura}`, 0xFFFFFF, 30 * s)
     t.texto(x + 24 * s, y + 62 * s, `${fps} fps · quadro ${quadros}`, 0xB8F5C8, 28 * s)
     t.texto(x + 24 * s, y + 102 * s, "Esc ou Q para sair · espaço: mais bolas", 0xC8C8E0, 24 * s)
 }
 
 // Relógio analógico (as funções trigonométricas vêm da lib nativa).
-fn relogio(t, s, cx, cy, r) {
+fn relogio(t: any, s: float, cx: int | float, cy: int | float, r: int | float) {
     const agora = tela.horaLocal() / 1000
     t.circulo(cx, cy, r, tela.rgba(255, 255, 255, 40))
     t.anel(cx, cy, r, 0xFFFFFF, 4 * s)
@@ -146,8 +145,7 @@ fn relogio(t, s, cx, cy, r) {
 fn main() {
     print("telas conectadas:")
     for c in tela.conectados()? {
-        let estado = "inativa"
-        if c.active { estado = "ativa" }
+        const estado = c.active ? "ativa" : "inativa"
         print(`  ${c.name} [${c.output}] ${estado}`)
     }
     acordarTv()
@@ -211,5 +209,5 @@ fn main() {
     return true, nil
 }
 
-const [_ok, err] = main()
+const _ok, err = main()
 if err != nil { print(`erro: ${err.message}`) }

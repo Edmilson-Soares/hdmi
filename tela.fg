@@ -22,7 +22,7 @@ import time from "fogu:time"
 import image from "fogu:image"
 import webview from "fogu:webview"
 
-const _SIGNATURES = {
+const _SIGNATURES: map = {
     fhd_keys: [["i64", "buffer", "i64"], "i64"],
     fhd_version: [["buffer", "i64"], "i64"],
     fhd_last_error: [["buffer", "i64"], "i64"],
@@ -71,43 +71,43 @@ const _fn = _native.api
 _native.autoload()
 
 // O que foi detectado e carregado: { platform, os, file, path, loaded, error }.
-export fn nativeInfo() { return _native.info() }
+export fn nativeInfo(): map { return _native.info() }
 
 // Carrega a biblioteca nativa (native/<plataforma>/foguhdmi.dll, native/foguhdmi.dll,
 // o build do cargo ou FOGU_HDMI_LIB). `path` força um arquivo ou pasta.
-export fn load(path = nil) {
+export fn load(path: str? = nil): (bool?, error) {
     return _native.load(path)
 }
 
-fn _last_error() { return _native.lastError() }
+fn _last_error(): error { return _native.lastError() }
 
-fn _status(rc) { return _native.status(rc) }
+fn _status(rc: int): (bool?, error) { return _native.status(rc) }
 
 // Saídas da lib: chegam inteiras pelo callback (sink), sem buffer fixo e sem
 // a segunda chamada quando não cabiam. cap é ignorado (compatibilidade).
-fn _text(f, cap = 0) { return _native.text(f) }
+fn _text(f: fn, cap: int = 0): (str?, error) { return _native.text(f) }
 
-fn _json(f) { return _native.json(f) }
+fn _json(f: fn): (any, error) { return _native.json(f) }
 
 // ---------- cores e matemática ----------
 
 // 0xRRGGBB (operadores de bits do Fogu 0.7.4; cada canal fica em 0..255).
-export fn rgb(r, g, b) { return (int(r) & 0xFF) << 16 | (int(g) & 0xFF) << 8 | (int(b) & 0xFF) }
+export fn rgb(r: int | float, g: int | float, b: int | float): int { return (int(r) & 0xFF) << 16 | (int(g) & 0xFF) << 8 | (int(b) & 0xFF) }
 
 // Cor com transparência (a: 0 = invisível, 255 = opaca): bit 32 marca "tem
 // alfa", depois AARRGGBB.
-export fn rgba(r, g, b, a) { return 1 << 32 | (int(a) & 0xFF) << 24 | rgb(r, g, b) }
+export fn rgba(r: int | float, g: int | float, b: int | float, a: int | float): int { return 1 << 32 | (int(a) & 0xFF) << 24 | rgb(r, g, b) }
 
 // Os canais de uma cor opaca: [r, g, b].
-export fn channels(c) { return [c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF] }
+export fn channels(c: int): list<int> { return [c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF] }
 
 // "#ff8800" ou "ff8800" → 0xFF8800
-const _HEX = {
+const _HEX: map<str, int> = {
     "0": 0, "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9,
     "a": 10, "b": 11, "c": 12, "d": 13, "e": 14, "f": 15,
 }
-export fn hex(s) {
-    let n = 0
+export fn hex(s: str): int {
+    let n: int = 0
     for ch in s.lower() {
         const d = _HEX.get(ch)
         if d != nil { n = n * 16 + d }
@@ -116,14 +116,16 @@ export fn hex(s) {
 }
 
 // Mistura c1 → c2 (t de 0.0 a 1.0), cores opacas.
-export fn mix(c1, c2, t) {
-    const [r1, g1, b1] = channels(c1)
-    const [r2, g2, b2] = channels(c2)
-    return rgb(r1 + (r2 - r1) * t, g1 + (g2 - g1) * t, b1 + (b2 - b1) * t)
+// (Fogu 0.8.7: `const [a, b] = ...` desestrutura retornos múltiplos, não
+// listas; os canais são lidos por índice.)
+export fn mix(c1: int, c2: int, t: int | float): int {
+    const a = channels(c1)
+    const b = channels(c2)
+    return rgb(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
 }
 
 // Cor a partir de matiz (0..360), saturação e brilho (0.0..1.0).
-export fn hsv(h, s = 1.0, v = 1.0) {
+export fn hsv(h: int | float, s: float = 1.0, v: float = 1.0): int {
     let hh = float(h) % 360.0
     if hh < 0.0 { hh += 360.0 }
     const c = v * s
@@ -144,24 +146,24 @@ export fn hsv(h, s = 1.0, v = 1.0) {
     return rgb((r + m) * 255.0, (g + m) * 255.0, (b + m) * 255.0)
 }
 
-export const PI = 3.141592653589793
-export fn sin(x) { load()?; return _fn.fhd_sin(float(x)) }
-export fn cos(x) { load()?; return _fn.fhd_cos(float(x)) }
-export fn sqrt(x) { load()?; return _fn.fhd_sqrt(float(x)) }
+export const PI: float = 3.141592653589793
+export fn sin(x: int | float) { load()?; return _fn.fhd_sin(float(x)) }
+export fn cos(x: int | float) { load()?; return _fn.fhd_cos(float(x)) }
+export fn sqrt(x: int | float) { load()?; return _fn.fhd_sqrt(float(x)) }
 // Inteiro aleatório em [0, n).
-export fn random(n) { load()?; return _fn.fhd_random(int(n)) }
+export fn random(n: int | float) { load()?; return _fn.fhd_random(int(n)) }
 // Milissegundos desde a meia-noite, no fuso horário do Windows.
 export fn horaLocal() { load()?; return _fn.fhd_local_millis() }
 
 // Códigos de tecla (Windows virtual keys) para tela.tecla().
-export const teclas = {
+export const teclas: map<str, int> = {
     espaco: 32, enter: 13, esquerda: 37, cima: 38, direita: 39, baixo: 40,
     a: 65, d: 68, s: 83, w: 87, p: 80, r: 82,
 }
 
 // ---------- monitores ----------
 
-export fn version() {
+export fn version(): (str?, error) {
     load()?
     return _text((b, n) => _fn.fhd_version(b, n))
 }
@@ -175,7 +177,7 @@ export fn monitores() {
 }
 
 // O primeiro monitor ligado por HDMI, ou nil.
-export fn monitorHdmi() {
+export fn monitorHdmi(): (map?, error) {
     for m in monitores()? {
         if m.hdmi { return m, nil }
     }
@@ -191,10 +193,10 @@ export fn conectados() {
     return json.parse(s)
 }
 
-const _TOPOLOGIAS = { interna: 1, duplicar: 2, estender: 4, externa: 8 }
+const _TOPOLOGIAS: map<str, int> = { interna: 1, duplicar: 2, estender: 4, externa: 8 }
 
 // Modo de projeção atual (Win+P): "interna" | "duplicar" | "estender" | "externa".
-export fn topologia() {
+export fn topologia(): (str?, error) {
     load()?
     const t = _fn.fhd_topology()
     for nome, v in _TOPOLOGIAS { if v == t { return nome, nil } }
@@ -202,7 +204,7 @@ export fn topologia() {
 }
 
 // Muda o modo de projeção, como Win+P.
-export fn setTopologia(nome) {
+export fn setTopologia(nome: str): (bool?, error) {
     load()?
     const v = _TOPOLOGIAS.get(nome)
     if v == nil { return nil, error(`topologia inválida '${nome}' (interna, duplicar, estender, externa)`) }
@@ -211,7 +213,7 @@ export fn setTopologia(nome) {
 
 // Liga a saída HDMI em modo "estender" se ela estiver conectada mas inativa.
 // Devolve a topologia anterior (para restaurar) ou nil se nada mudou.
-export fn ativarHdmi(espera = 8.0) {
+export fn ativarHdmi(espera: float = 8.0): (str?, error) {
     let conectado = false
     for c in conectados()? { if c.hdmi { conectado = true } }
     if !conectado { return nil, nil }
@@ -219,8 +221,7 @@ export fn ativarHdmi(espera = 8.0) {
     // acompanhar. Por isso a decisão é pela topologia.
     const antes = topologia()?
     if antes != "interna" && monitorHdmi()? != nil { return nil, nil }
-    let restaurar = nil
-    if antes != "estender" { restaurar = antes }
+    const restaurar = antes != "estender" ? antes : nil
     setTopologia("estender")?
     const fim = time.monotonic() + espera
     while time.monotonic() < fim {
@@ -243,7 +244,7 @@ export fn ativarHdmi(espera = 8.0) {
 //            tela do PC"), passa para "estender"; fechar() restaura o modo.
 //   largura/altura: sem eles, tela cheia; com eles, uma janela desse tamanho
 //            centralizada no monitor.
-export fn abrir(opts = {}) {
+export fn abrir(opts: map = {}): (Tela?, error) {
     load()?
     const want = opts.get("monitor") ?? "hdmi"
     let restaurar = nil
@@ -276,9 +277,9 @@ export fn abrir(opts = {}) {
 
 // Navegador sem janela compartilhado pelos t.html()/t.pagina() (aberto no
 // primeiro uso; a primeira renderização leva ~1 s, as seguintes ~50-150 ms).
-let _render = nil
+let _render: map? = nil
 
-fn _renderPage(largura, altura) {
+fn _renderPage(largura: int, altura: int): (any, error) {
     if _render == nil {
         const b = webview.launch({ width: largura, height: altura })?
         _render = { browser: b, page: b.open()?, w: 0, h: 0 }
@@ -292,14 +293,14 @@ fn _renderPage(largura, altura) {
 }
 
 // Renderiza HTML numa imagem (fogu:image) largura x altura.
-export fn htmlImagem(html, largura, altura) {
+export fn htmlImagem(html: str, largura: int | float, altura: int | float) {
     const page = _renderPage(int(largura), int(altura))?
     page.setContent(html)?
     return page.screenshot()
 }
 
 // Renderiza uma URL (http://, https://, file:///) numa imagem.
-export fn paginaImagem(url, largura, altura, espera = nil) {
+export fn paginaImagem(url: str, largura: int | float, altura: int | float, espera: str? = nil) {
     const page = _renderPage(int(largura), int(altura))?
     page.goto(url)?
     if espera != nil { page.waitFor(espera)? }
@@ -307,7 +308,7 @@ export fn paginaImagem(url, largura, altura, espera = nil) {
 }
 
 // Fecha o navegador sem janela usado por t.html()/t.pagina().
-export fn fecharHtml() {
+export fn fecharHtml(): (bool, error) {
     if _render != nil {
         _render.browser.close()
         _render = nil
@@ -319,7 +320,7 @@ export fn fecharHtml() {
 // CSS, animações e JavaScript rodando no próprio Chrome/Edge, controlado
 // pelo Fogu.
 //   navegador({ monitor = "hdmi" | índice, url, html, ativar = true })
-export fn navegador(opts = {}) {
+export fn navegador(opts: map = {}): (Navegador?, error) {
     const want = opts.get("monitor") ?? "hdmi"
     let restaurar = nil
     if want == "hdmi" && (opts.get("ativar") ?? true) {
@@ -339,7 +340,7 @@ export fn navegador(opts = {}) {
         return nil, error(`monitor ${want} não encontrado`)
     }
     // Basta a janela começar dentro do monitor: o quiosque ocupa a tela toda.
-    const [b, err] = webview.launch({
+    const b, err = webview.launch({
         headless: false,
         width: mon.width / 2,
         height: mon.height / 2,
@@ -368,12 +369,12 @@ export fn navegador(opts = {}) {
 }
 
 export struct Navegador {
-    browser = nil
-    page = nil
-    monitor = nil
-    restaurar = nil
+    browser: any = nil
+    page: any = nil
+    monitor: map? = nil
+    restaurar: str? = nil
 
-    new(browser, page, monitor, restaurar) {
+    new(browser: any, page: any, monitor: map, restaurar: str?) {
         this.browser = browser
         this.page = page
         this.monitor = monitor
@@ -381,15 +382,15 @@ export struct Navegador {
     }
 
     // Troca o conteúdo da página por este HTML.
-    html(s) { return this.page.setContent(s) }
+    html(s: str) { return this.page.setContent(s) }
     // Abre uma URL (http://, https://, file:///).
-    ir(url) { return this.page.goto(url) }
+    ir(url: str) { return this.page.goto(url) }
     // Executa JavaScript na página e devolve o resultado.
-    js(codigo) { return this.page.eval(codigo) }
+    js(codigo: str) { return this.page.eval(codigo) }
     // Foto da página (fogu:image).
     foto() { return this.page.screenshot() }
 
-    fechar() {
+    fechar(): (bool, error) {
         if this.browser != nil {
             this.browser.close()
             this.browser = nil
@@ -403,7 +404,7 @@ export struct Navegador {
 }
 
 // Canvas fora da tela, para gerar imagens/testes sem monitor.
-export fn canvas(largura, altura) {
+export fn canvas(largura: int, altura: int): (Tela?, error) {
     load()?
     const h = _fn.fhd_canvas(largura, altura)
     if h < 0 { return nil, _last_error() }
@@ -411,13 +412,13 @@ export fn canvas(largura, altura) {
 }
 
 export struct Tela {
-    handle = 0
-    monitor = nil
-    restaurar = nil
-    largura = 0
-    altura = 0
+    handle: int = 0
+    monitor: map? = nil
+    restaurar: str? = nil
+    largura: int = 0
+    altura: int = 0
 
-    new(handle, monitor) {
+    new(handle: int, monitor: map?) {
         this.handle = handle
         this.monitor = monitor
         this.largura = _fn.fhd_width(handle)
@@ -425,70 +426,68 @@ export struct Tela {
     }
 
     // Envia o quadro desenhado para o monitor.
-    mostrar() { return _status(_fn.fhd_present(this.handle)) }
+    mostrar(): (bool?, error) { return _status(_fn.fhd_present(this.handle)) }
     // false depois que o usuário apertou Esc (ou a janela foi fechada).
-    aberta() { return _fn.fhd_is_open(this.handle) == 1 }
+    aberta(): bool { return _fn.fhd_is_open(this.handle) == 1 }
     // Próxima tecla apertada (ver tela.teclas) ou 0.
-    tecla() { return _fn.fhd_key(this.handle) }
+    tecla(): int { return _fn.fhd_key(this.handle) }
     // Todas as teclas pressionadas desde a última chamada ([] se nenhuma), numa
     // chamada só (pelo sink): num laço de quadros nenhuma tecla se perde.
-    teclas() {
-        const [ks, err] = _json((b, n) => _fn.fhd_keys(this.handle, b, n))
+    teclas(): list {
+        const ks, err = _json((b, n) => _fn.fhd_keys(this.handle, b, n))
         if err != nil { return [] }
         return ks
     }
     // { x, y, botoes } — botoes: 1 esquerdo, 2 direito, 4 meio (somados).
-    mouse() {
+    mouse(): map {
         return { x: _fn.fhd_mouse(this.handle, 0), y: _fn.fhd_mouse(this.handle, 1), botoes: _fn.fhd_mouse(this.handle, 2) }
     }
 
-    limpar(cor = 0) { return _status(_fn.fhd_clear(this.handle, cor)) }
-    ponto(x, y, cor) { return _status(_fn.fhd_pixel(this.handle, int(x), int(y), cor)) }
+    limpar(cor: int = 0): (bool?, error) { return _status(_fn.fhd_clear(this.handle, cor)) }
+    ponto(x: int | float, y: int | float, cor: int): (bool?, error) { return _status(_fn.fhd_pixel(this.handle, int(x), int(y), cor)) }
     // Retângulo preenchido.
-    retangulo(x, y, w, h, cor) { return _status(_fn.fhd_rect(this.handle, int(x), int(y), int(w), int(h), cor, 0)) }
+    retangulo(x: int | float, y: int | float, w: int | float, h: int | float, cor: int): (bool?, error) { return _status(_fn.fhd_rect(this.handle, int(x), int(y), int(w), int(h), cor, 0)) }
     // Só a borda do retângulo.
-    moldura(x, y, w, h, cor, espessura = 1) {
+    moldura(x: int | float, y: int | float, w: int | float, h: int | float, cor: int, espessura: int | float = 1): (bool?, error) {
         return _status(_fn.fhd_rect(this.handle, int(x), int(y), int(w), int(h), cor, int(espessura)))
     }
-    arredondado(x, y, w, h, raio, cor) {
+    arredondado(x: int | float, y: int | float, w: int | float, h: int | float, raio: int | float, cor: int): (bool?, error) {
         return _status(_fn.fhd_round_rect(this.handle, int(x), int(y), int(w), int(h), int(raio), cor))
     }
-    linha(x0, y0, x1, y1, cor, espessura = 1) {
+    linha(x0: int | float, y0: int | float, x1: int | float, y1: int | float, cor: int, espessura: int | float = 1): (bool?, error) {
         return _status(_fn.fhd_line(this.handle, int(x0), int(y0), int(x1), int(y1), cor, int(espessura)))
     }
     // Disco preenchido.
-    circulo(cx, cy, r, cor) { return _status(_fn.fhd_circle(this.handle, int(cx), int(cy), int(r), cor, 0)) }
+    circulo(cx: int | float, cy: int | float, r: int | float, cor: int): (bool?, error) { return _status(_fn.fhd_circle(this.handle, int(cx), int(cy), int(r), cor, 0)) }
     // Só o contorno do círculo.
-    anel(cx, cy, r, cor, espessura = 2) {
+    anel(cx: int | float, cy: int | float, r: int | float, cor: int, espessura: int | float = 2): (bool?, error) {
         return _status(_fn.fhd_circle(this.handle, int(cx), int(cy), int(r), cor, int(espessura)))
     }
-    triangulo(x0, y0, x1, y1, x2, y2, cor) {
+    triangulo(x0: int | float, y0: int | float, x1: int | float, y1: int | float, x2: int | float, y2: int | float, cor: int): (bool?, error) {
         return _status(_fn.fhd_triangle(this.handle, int(x0), int(y0), int(x1), int(y1), int(x2), int(y2), cor))
     }
     // Degradê de c1 para c2; vertical = de cima para baixo.
-    degrade(x, y, w, h, c1, c2, vertical = true) {
-        let v = 0
-        if vertical { v = 1 }
+    degrade(x: int | float, y: int | float, w: int | float, h: int | float, c1: int, c2: int, vertical: bool = true): (bool?, error) {
+        const v = vertical ? 1 : 0
         return _status(_fn.fhd_gradient(this.handle, int(x), int(y), int(w), int(h), c1, c2, v))
     }
 
     // Fonte do texto (qualquer fonte instalada no Windows).
-    fonte(nome = "Segoe UI", negrito = false) {
-        let b = 0
-        if negrito { b = 1 }
+    fonte(nome: str = "Segoe UI", negrito: bool = false): (bool?, error) {
+        const b = negrito ? 1 : 0
         return _status(_fn.fhd_font(this.handle, nome, b))
     }
     // Texto com o canto superior esquerdo em (x, y); aceita "\n".
-    texto(x, y, s, cor = 0xFFFFFF, tamanho = 32) {
+    texto(x: int | float, y: int | float, s: any, cor: int = 0xFFFFFF, tamanho: int | float = 32): (bool?, error) {
         return _status(_fn.fhd_text(this.handle, int(x), int(y), `${s}`, cor, int(tamanho)))
     }
     // Texto centralizado horizontalmente em cx.
-    textoCentro(cx, y, s, cor = 0xFFFFFF, tamanho = 32) {
+    textoCentro(cx: int | float, y: int | float, s: any, cor: int = 0xFFFFFF, tamanho: int | float = 32): (bool?, error) {
         const w = _fn.fhd_text_size(this.handle, `${s}`, int(tamanho), 0)
         return this.texto(cx - w / 2, y, s, cor, tamanho)
     }
     // { largura, altura } do texto em pixels.
-    medir(s, tamanho = 32) {
+    medir(s: any, tamanho: int | float = 32): map {
         return {
             largura: _fn.fhd_text_size(this.handle, `${s}`, int(tamanho), 0),
             altura: _fn.fhd_text_size(this.handle, `${s}`, int(tamanho), 1),
@@ -497,7 +496,7 @@ export struct Tela {
 
     // Desenha uma imagem: caminho de arquivo (png, jpg, webp, gif, bmp…) ou
     // imagem do fogu:image. largura/altura = 0: tamanho original.
-    imagem(img, x = 0, y = 0, largura = 0, altura = 0) {
+    imagem(img: any, x: int | float = 0, y: int | float = 0, largura: int | float = 0, altura: int | float = 0): (bool?, error) {
         let im = img
         if typeof(img) == "str" { im = image.open(img)? }
         return _status(_fn.fhd_image(this.handle, im.toBase64("bmp"), int(x), int(y), int(largura), int(altura)))
@@ -506,7 +505,7 @@ export struct Tela {
     // Renderiza HTML (com CSS, fontes, SVG, JS) e desenha no canvas.
     //   html(s, { x = 0, y = 0, largura = toda a tela, altura = toda a tela })
     // A captura é opaca: o HTML cobre o retângulo inteiro (desenhe por cima depois).
-    html(s, opts = {}) {
+    html(s: str, opts: map = {}): (bool?, error) {
         const w = opts.get("largura") ?? this.largura
         const h = opts.get("altura") ?? this.altura
         const img = htmlImagem(s, w, h)?
@@ -514,7 +513,7 @@ export struct Tela {
     }
 
     // Como html(), mas carrega uma URL. opts.espera: seletor CSS a esperar.
-    pagina(url, opts = {}) {
+    pagina(url: str, opts: map = {}): (bool?, error) {
         const w = opts.get("largura") ?? this.largura
         const h = opts.get("altura") ?? this.altura
         const img = paginaImagem(url, w, h, opts.get("espera"))?
@@ -522,14 +521,14 @@ export struct Tela {
     }
 
     // Guarda o desenho atual como fundo (ex.: a parte estática de uma animação)...
-    guardarFundo() { return _status(_fn.fhd_store(this.handle)) }
+    guardarFundo(): (bool?, error) { return _status(_fn.fhd_store(this.handle)) }
     // ...e o redesenha de uma vez, no começo de cada quadro.
-    fundo() { return _status(_fn.fhd_recall(this.handle)) }
+    fundo(): (bool?, error) { return _status(_fn.fhd_recall(this.handle)) }
 
     // Salva o quadro atual como .bmp.
-    salvar(caminho) { return _status(_fn.fhd_save(this.handle, caminho)) }
+    salvar(caminho: str): (bool?, error) { return _status(_fn.fhd_save(this.handle, caminho)) }
 
-    fechar() {
+    fechar(): (bool?, error) {
         if this.handle == 0 { return true, nil }
         const rc = _fn.fhd_close(this.handle)
         this.handle = 0

@@ -35,11 +35,11 @@ test("grava fala em WAV", (): error => {
 })
 
 test("erros claros", (): error => {
-    const [_a, e1] = som.gravarFala("x", "out/x.wav", { voz: "voz-que-nao-existe" })
+    const _a, e1 = som.gravarFala("x", "out/x.wav", { voz: "voz-que-nao-existe" })
     expect(e1.message).toContain("not found")
-    const [_b, e2] = som.tocar("nao_existe.mp3", { dispositivo: "padrao" })
+    const _b, e2 = som.tocar("nao_existe.mp3", { dispositivo: "padrao" })
     expect(e2.message).toContain("file not found")
-    const [_c, e3] = som.tom(440, 100, { dispositivo: "saida-que-nao-existe" })
+    const _c, e3 = som.tom(440, 100, { dispositivo: "saida-que-nao-existe" })
     expect(e3.message).toContain("não encontrada")
     return nil
 })
@@ -49,7 +49,7 @@ test("grava fala em mp3 e m4a", (): error => {
         som.gravarFala("Teste de fala comprimida.", `out/test_fala.${ext}`, { voz: "pt" })?
         expect(fs.exists(`out/test_fala.${ext}`)).toBe(true)
     }
-    const [_x, err] = som.gravarFala("x", "out/x.ogg")
+    const _x, err = som.gravarFala("x", "out/x.ogg")
     expect(err.message).toContain(".mp3")
     return nil
 })
